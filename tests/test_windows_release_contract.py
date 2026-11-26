@@ -24,3 +24,4 @@ def test_release_is_windows_only_and_collects_tiktok_backend():
 def test_ci_accepts_sogix_version_tag():
     workflow = (ROOT / ".github/workflows/python-package.yml").read_text(encoding="utf-8")
     assert "sogix-v$version" in workflow
+    assert 'python-version: ["3.11", "3.12"]' in workflow
