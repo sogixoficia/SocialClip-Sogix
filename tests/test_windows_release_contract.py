@@ -22,6 +22,8 @@ def test_release_is_windows_only_and_collects_tiktok_backend():
     assert "bundled/ffprobe.exe" in workflow
     assert workflow.count('--add-binary "bundled/ffprobe.exe:."') == 2
     assert "branches:" in workflow
+    assert "Smoke packaged CLI" in workflow
+    assert "pyi-archive_viewer" in workflow
     assert "if: startsWith(github.ref, 'refs/tags/')" in workflow
 
 
