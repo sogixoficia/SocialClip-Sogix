@@ -1,0 +1,73 @@
+# Python compiled files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+ 
+# Virtual environment folders
+.venv/
+venv/
+env/
+ENV/
+ 
+# Build artifacts
+*.spec
+build/
+dist/
+*.exe
+ 
+# IDE/editor specific files
+.vscode/
+.idea/
+ 
+# Log files
+*.log
+ 
+# Temporary files
+*.tmp
+*.bak
+*.swp
+ 
+# Cookies - NEVER commit these
+cookies.txt
+*.cookies.txt
+*cookies.txt
+
+# graphify knowledge graph outputs
+graphify-out/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Coverage
+.coverage
+coverage/
+htmlcov/
+
+# Test cache
+.pytest_cache/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Python package metadata
+*.egg-info/
+
+# Superpowers AI workspace
+.superpowers/
+superpowers/
+docs/superpowers/
+
+# Impeccable design-review workspace
+.impeccable/
+
+# Database files
+*.db
+
+# Runtime state (private - queued URLs, presets, download archive)
+queue.json
+presets.json
+archive.txt

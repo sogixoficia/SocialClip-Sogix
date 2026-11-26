@@ -1,0 +1,3 @@
+yt-dlp[default]
+PyQt5
+curl_cffi>=0.16,<1
