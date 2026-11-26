@@ -32,6 +32,10 @@ engine in a PyQt5 interface and exposes the same engine as a `socialclip`
 command-line tool. It suits editors who need a clip locally, and anyone who wants
 the original file without a third-party service in the middle.
 
+## Sogix Windows release
+
+For Windows build materials, QA-03 evidence, missing FFprobe packaging, and the release `v0.15.2` approval gates, see [QA03 Windows release checklist](docs/QA03-WINDOWS-RELEASE.md). The public `sogix-v0.15.1` release remains unchanged until clean-machine validation passes.
+
 ## Why SocialClip?
 
 - **No sketchy download sites.** No pop-ups, no fake buttons, no "your download
