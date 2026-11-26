@@ -1,189 +1,111 @@
-name: release
+name: SocialClip Sogix Windows release
 
-# Builds standalone binaries for Windows, macOS and Linux on every v* tag
-# and attaches them to the GitHub Release.
 on:
   push:
     tags:
-      - "v*"
+      - "sogix-v*"
 
 permissions:
   contents: write
 
 jobs:
   build:
-    name: build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            os_short: windows
-            artifact: socialclip-windows
-            path: dist/socialclip-downloader-windows.exe
-            cli_path: dist/socialclip-windows.exe
-          - os: macos-latest
-            os_short: macos
-            artifact: socialclip-macos
-            path: dist/socialclip-downloader-macos
-            cli_path: dist/socialclip-macos
-          - os: ubuntu-latest
-            os_short: linux
-            artifact: socialclip-linux
-            path: dist/socialclip-downloader-linux
-            cli_path: dist/socialclip-linux
+    runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
-      - name: Verify tag matches __version__
+      - name: Verify tag matches version
         shell: bash
         run: |
-          version=$(python -c "import socialclip_downloader; print(socialclip_downloader.__version__)")
-          if [ "${GITHUB_REF_NAME}" != "v$version" ]; then
-            echo "ERROR: tag ${GITHUB_REF_NAME} does not match __version__ $version"
-            exit 1
-          fi
+          version=$(python -c "from core.version import __version__; print(__version__)")
+          test "${GITHUB_REF_NAME}" = "sogix-v$version"
 
-      - name: Install dependencies
+      - name: Install and test
+        shell: bash
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
-          pip install imageio-ffmpeg
+          python -m pip install -r requirements.txt pyinstaller imageio-ffmpeg pytest
+          python -m pytest -q
 
-      - name: Fetch bundled ffmpeg
+      - name: Bundle ffmpeg
         shell: bash
         run: |
           python - <<'PY'
-          import imageio_ffmpeg, shutil, os
+          import imageio_ffmpeg, os, shutil
+          os.makedirs("bundled", exist_ok=True)
           src = imageio_ffmpeg.get_ffmpeg_exe()
-          ext = ".exe" if os.name == "nt" else ""
-          os.makedirs("bundled", exist_ok=True)
-          shutil.copy(src, os.path.join("bundled", "ffmpeg" + ext))
-          print("bundled:", src, os.path.getsize(src))
+          shutil.copyfile(src, "bundled/ffmpeg.exe")
+          print("ffmpeg bytes:", os.stat("bundled/ffmpeg.exe").st_size)
           PY
-          # NOTE: imageio-ffmpeg ships ffmpeg only, so the bundle has no
-          # ffprobe and ffprobe_path() falls back to PATH. The maintenance
-          # installer supplies both ffmpeg and ffprobe in the data dir.
-          ls -la bundled/
 
-      - name: Fetch bundled deno
+      - name: Bundle verified Deno
         shell: bash
-        env:
-          OS: ${{ matrix.os }}
         run: |
           python - <<'PY'
-          import hashlib, io, os, re, stat, sys, urllib.request, zipfile
-
-          os_name = os.environ["OS"]
-          if os_name == "windows-latest":
-              asset, ext = "deno-x86_64-pc-windows-msvc.zip", ".exe"
-          elif os_name == "macos-latest":
-              asset, ext = "deno-x86_64-apple-darwin.zip", ""
-          else:
-              asset, ext = "deno-x86_64-unknown-linux-gnu.zip", ""
-
-          base = "https://github.com/denoland/deno/releases/latest/download"
-          data = urllib.request.urlopen(base + "/" + asset).read()
-          sums = urllib.request.urlopen(
-              base + "/" + asset + ".sha256sum").read().decode("utf-8")
-
+          import hashlib, io, os, re, urllib.request, zipfile
+          asset = "deno-x86_64-pc-windows-msvc.zip"
+          base = "https://github.com/denoland/deno/releases/latest/download/" + asset
+          archive = urllib.request.urlopen(base, timeout=60).read()
+          sums = urllib.request.urlopen(base + ".sha256sum", timeout=30).read().decode()
           match = re.search(r"[0-9a-fA-F]{64}", sums)
-          if not match:
-              sys.exit("no SHA-256 digest in %s.sha256sum" % asset)
-          expected = match.group(0).lower()
-          actual = hashlib.sha256(data).hexdigest()
-          if actual != expected:
-              sys.exit("deno checksum mismatch for %s: %s != %s"
-                       % (asset, actual, expected))
-
+          if not match or hashlib.sha256(archive).hexdigest() != match.group(0).lower():
+              raise RuntimeError("Deno archive SHA-256 validation failed")
           os.makedirs("bundled", exist_ok=True)
-          out = os.path.join("bundled", "deno" + ext)
-          with zipfile.ZipFile(io.BytesIO(data)) as zf:
-              name = next(n for n in zf.namelist()
-                          if os.path.basename(n).startswith("deno"))
-              with zf.open(name) as src, open(out, "wb") as fh:
-                  fh.write(src.read())
-          if not ext:
-              os.chmod(out, os.stat(out).st_mode
-                       | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-          print("bundled deno:", out, os.path.getsize(out))
+          with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+              name = next(n for n in zf.namelist() if os.path.basename(n) == "deno.exe")
+              with zf.open(name) as src, open("bundled/deno.exe", "wb") as dst:
+                  dst.write(src.read())
           PY
-          ls -la bundled/
 
-      - name: Build binary
+      - name: Package GUI and CLI
         shell: bash
         run: |
-          EXT=""
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then EXT=".exe"; fi
-          ADD="--add-binary bundled/ffmpeg$EXT:."
-          # deno lands under a bundled/ path inside the archive, which
-          # utils.ytdlp._bundle_dir() reads from sys._MEIPASS.
-          BUNDLED="--add-binary bundled/deno$EXT:bundled"
-          # Bundle the icon file too: --icon only sets the executable's icon,
-          # it does not make assets/icon.ico resolvable at runtime.
-          DATA="--add-data assets/icon.ico:assets --add-data extension:extension"
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            pyinstaller --onefile --windowed --name socialclip-downloader-windows \
-              $ADD $BUNDLED $DATA --icon assets/icon.ico socialclip_downloader.py
-          elif [ "${{ matrix.os }}" = "macos-latest" ]; then
-            pyinstaller --onefile --windowed --name socialclip-downloader-macos \
-              $ADD $BUNDLED $DATA --osx-bundle-identifier com.socialclip.downloader socialclip_downloader.py
-          else
-            # Plain binary, no --windowed: that flag needs libpython shared
-            # libs the manylinux runners do not ship.
-            pyinstaller --onefile --name socialclip-downloader-linux \
-              $ADD $BUNDLED $DATA socialclip_downloader.py
-          fi
-          # Console CLI build: the --windowed GUI binary has no stdout on
-          # Windows, so the CLI ships as its own --console executable.
-          pyinstaller --onefile --console --name socialclip-${{ matrix.os_short }} \
-            $ADD $BUNDLED cli.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name SocialClip-Sogix-Windows --collect-all curl_cffi \
+            --add-binary "bundled/ffmpeg.exe:." \
+            --add-binary "bundled/deno.exe:bundled" \
+            --add-data "assets/icon.ico:assets" \
+            --add-data "extension:extension" --icon assets/icon.ico \
+            socialclip_downloader.py
+          python -m PyInstaller --noconfirm --onefile --console \
+            --name SocialClip-Sogix-CLI --collect-all curl_cffi \
+            --add-binary "bundled/ffmpeg.exe:." \
+            --add-binary "bundled/deno.exe:bundled" cli.py
+          ./dist/SocialClip-Sogix-CLI.exe --help
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Checksums
+        shell: bash
+        run: |
+          cd dist
+          sha256sum SocialClip-Sogix-Windows.exe SocialClip-Sogix-CLI.exe > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: SocialClip-Sogix-Windows-${{ github.ref_name }}
           path: |
-            ${{ matrix.path }}
-            ${{ matrix.cli_path }}
+            dist/SocialClip-Sogix-Windows.exe
+            dist/SocialClip-Sogix-CLI.exe
+            dist/SHA256SUMS.txt
           if-no-files-found: error
 
-  sign:
-    name: sign firefox add-on
-    needs: release
-    uses: ./.github/workflows/sign-firefox.yml
-    permissions:
-      contents: write
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
-
   release:
-    name: publish release
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-
-      - name: Attach binaries to the release
+      - name: Publish Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          repo="${GITHUB_REPOSITORY}"
-          if ! gh api "repos/$repo/releases/tags/$tag" >/dev/null 2>&1; then
-            printf '{"tag_name":"%s","name":"%s","generate_release_notes":true}' "$tag" "$tag" \
-              | gh api --method POST "repos/$repo/releases" --input -
-          fi
-          gh release upload "$tag" artifacts/*/* --repo "$repo" --clobber
+          gh release create "$tag" artifacts/*/* --repo "${GITHUB_REPOSITORY}" \
+            --title "$tag" --generate-notes

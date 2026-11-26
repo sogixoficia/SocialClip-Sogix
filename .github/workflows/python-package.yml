@@ -54,7 +54,7 @@ jobs:
           version=$(python -c "import socialclip_downloader; print(socialclip_downloader.__version__)")
           if [ -z "$tag" ]; then
             echo "No tags yet; skipping."
-          elif [ "$tag" != "v$version" ]; then
+          elif [ "$tag" != "v$version" ] && [ "$tag" != "sogix-v$version" ]; then
             echo "ERROR: __version__ is '$version' but latest tag is '$tag'."
             echo "Bump __version__ in socialclip_downloader.py to match."
             exit 1
