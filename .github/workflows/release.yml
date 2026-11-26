@@ -2,6 +2,8 @@ name: SocialClip Sogix Windows release
 
 on:
   push:
+    branches:
+      - "fix/qa03-clip-duration"
     tags:
       - "sogix-v*"
 
@@ -20,6 +22,7 @@ jobs:
           python-version: "3.12"
 
       - name: Verify tag matches version
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           version=$(python -c "from core.version import __version__; print(__version__)")
@@ -42,6 +45,19 @@ jobs:
           shutil.copyfile(src, "bundled/ffmpeg.exe")
           print("ffmpeg bytes:", os.stat("bundled/ffmpeg.exe").st_size)
           PY
+
+      - name: Bundle FFprobe for clean Windows
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE -notin @(0, 3010)) { throw "Chocolatey ffmpeg failed: $LASTEXITCODE" }
+          $probes = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg' -Recurse -Filter ffprobe.exe -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Length -gt 1000000 } | Sort-Object Length -Descending
+          $probe = $probes | Select-Object -First 1
+          if (-not $probe) { throw 'Native ffprobe.exe not found in Chocolatey ffmpeg package' }
+          Copy-Item $probe.FullName 'bundled/ffprobe.exe'
+          & 'bundled/ffprobe.exe' -version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled ffprobe failed startup' }
 
       - name: Bundle verified Deno
         shell: bash
@@ -68,6 +84,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onefile --windowed \
             --name SocialClip-Sogix-Windows --collect-all curl_cffi \
             --add-binary "bundled/ffmpeg.exe:." \
+            --add-binary "bundled/ffprobe.exe:." \
             --add-binary "bundled/deno.exe:bundled" \
             --add-data "assets/icon.ico:assets" \
             --add-data "extension:extension" --icon assets/icon.ico \
@@ -75,6 +92,7 @@ jobs:
           python -m PyInstaller --noconfirm --onefile --console \
             --name SocialClip-Sogix-CLI --collect-all curl_cffi \
             --add-binary "bundled/ffmpeg.exe:." \
+            --add-binary "bundled/ffprobe.exe:." \
             --add-binary "bundled/deno.exe:bundled" cli.py
           ./dist/SocialClip-Sogix-CLI.exe --help
 
@@ -95,6 +113,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     steps:
