@@ -14,6 +14,21 @@ def _default_runner(cmd):
     )
 
 
+def probe_duration_seconds(path, runner=None):
+    """Return measured media duration, rounded to whole seconds (0 on error)."""
+    probe = _default_runner if runner is None else runner
+    try:
+        cmd = [ffprobe_path(), "-v", "error", "-show_entries",
+               "format=duration", "-of", "json", path]
+        proc = probe(cmd)
+        if proc.returncode != 0:
+            return 0
+        duration = float((json.loads(proc.stdout).get("format") or {}).get("duration") or 0)
+        return max(0, round(duration)) if duration < float("inf") else 0
+    except (ValueError, TypeError, OverflowError, OSError, KeyError):
+        return 0
+
+
 def probe_media(path, runner=None):
     probe = _default_runner if runner is None else runner
     try:

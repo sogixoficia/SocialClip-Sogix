@@ -6,8 +6,9 @@ from core.formats import EDITOR_SAFE_A
 from core.history import record
 from core.manifest import error_result, result_from_info
 from core.pipeline import plan_postprocess
-from core.probe import probe_media
+from core.probe import probe_duration_seconds, probe_media
 from core.progress import Progress
+from sites.cookies import detect_platform
 from sites.errors import classify_error, looks_like_auth_error
 from utils.ffmpeg import ffmpeg_path
 from utils.file_utils import (
@@ -155,6 +156,21 @@ def _cut_file(path, clip):
     return out
 
 
+def _use_section_download(url, clip):
+    """YouTube's remote FFmpeg section fetch can hang without an exception."""
+    return clip is not None and detect_platform(url) != "youtube"
+
+
+def _clip_duration(path, clip, original_duration):
+    """Report the delivered artifact's duration, never the source duration."""
+    measured = probe_duration_seconds(path)
+    if measured:
+        return measured
+    if clip.end is not None:
+        return max(0, round(clip.end - clip.start))
+    return max(0, round((original_duration or 0) - clip.start))
+
+
 def _section_range(clip):
     rng = {"start_time": clip.start}
     if clip.end is not None:
@@ -244,7 +260,8 @@ def _run_download(url, outtmpl, output_type, convert, target_resolution,
                 archive_file=archive if clip is None else None,
                 cookies_from_browser=attempt_browser_cookies,
             )
-            if clip is not None:
+            section_requested = _use_section_download(url, clip)
+            if section_requested:
                 ydl_opts["download_ranges"] = _section_range(clip)
                 if clip.exact:
                     ydl_opts["force_keyframes_at_cuts"] = True
@@ -252,7 +269,7 @@ def _run_download(url, outtmpl, output_type, convert, target_resolution,
                 with YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(url, download=True)
                     downloaded = ydl.prepare_filename(info) if info else None
-                return info, downloaded, clip is not None
+                return info, downloaded, section_requested
             except DownloadCancelled:
                 raise
             except Exception:
@@ -475,6 +492,9 @@ def _run_download(url, outtmpl, output_type, convert, target_resolution,
             message = f"Download finished: {final_path}"
 
         manifest = result_from_info(info, final_path, url)
+        if clip is not None:
+            manifest.duration_seconds = _clip_duration(
+                final_path, clip, manifest.duration_seconds)
         manifest.message = message
         # The name on disk is what the user will look for later, so record it
         # rather than the site's raw title (Facebook reports a bare "Facebook").

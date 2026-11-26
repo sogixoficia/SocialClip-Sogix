@@ -90,9 +90,28 @@ import os
 from core.download import _clip_name, download_one
 
 
+def test_youtube_clip_avoids_remote_section_downloader(monkeypatch, tmp_path):
+    from core.download import _use_section_download
+    clip = ClipSpec(0.0, 3.0, False)
+    assert not _use_section_download("https://www.youtube.com/watch?v=xdgNBkHfKe4", clip)
+    assert not _use_section_download("https://youtu.be/xdgNBkHfKe4", clip)
+    assert _use_section_download("https://www.instagram.com/reel/example/", clip)
+    assert not _use_section_download("https://www.instagram.com/reel/example/", None)
+
+
 def test_clip_name_whole_seconds():
     assert _clip_name("D:/a/Title.mp4", ClipSpec(90.0, 120.0, False)) == \
         "D:/a/Title_clip_90-120.mp4"
+
+
+def test_clip_duration_reports_output_not_source(monkeypatch, tmp_path):
+    from core.download import _clip_duration
+    media = tmp_path / "clip.mp4"
+    media.write_bytes(b"test")
+    monkeypatch.setattr("core.download.probe_duration_seconds", lambda path: 3)
+    assert _clip_duration(str(media), ClipSpec(0.0, 3.0, False), 316) == 3
+    monkeypatch.setattr("core.download.probe_duration_seconds", lambda path: 0)
+    assert _clip_duration(str(media), ClipSpec(0.0, 3.0, False), 316) == 3
 
 
 def test_clip_name_open_end():
