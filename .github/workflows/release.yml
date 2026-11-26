@@ -96,6 +96,20 @@ jobs:
             --add-binary "bundled/deno.exe:bundled" cli.py
           ./dist/SocialClip-Sogix-CLI.exe --help
 
+      - name: Smoke packaged CLI on fresh Windows runner
+        shell: bash
+        run: |
+          ./dist/SocialClip-Sogix-CLI.exe doctor --json > doctor.json
+          python - <<'PY'
+          import json
+          report = json.load(open('doctor.json', encoding='utf-8'))
+          assert report['ffmpeg']['found'], report
+          assert report['ytdlp']['version'], report
+          print('Packaged CLI doctor: PASS')
+          PY
+          pyi-archive_viewer -l dist/SocialClip-Sogix-CLI.exe | grep -i ffprobe.exe
+          pyi-archive_viewer -l dist/SocialClip-Sogix-Windows.exe | grep -i ffprobe.exe
+
       - name: Checksums
         shell: bash
         run: |
