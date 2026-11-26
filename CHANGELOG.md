@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.15.2 - release candidate
+
+### Fixed
+- YouTube clips download the video before cutting locally, avoiding remote-section FFmpeg hangs.
+- Clip duration in CLI JSON and history reflects the delivered file, including Instagram reels.
+
+### Packaging
+- Include FFprobe in Windows GUI and CLI, alongside FFmpeg and Deno.
+- Validate Windows binaries as branch artifacts before tag-triggered public release.
+
 ## v0.15.0 - 2026-11-08
 
 ### Added
