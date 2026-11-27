@@ -132,8 +132,9 @@ def convert_whatsapp_file(input_path: str, runner=None) -> DownloadResult:
     cmd = [
         ffmpeg_path(), "-hide_banner", "-nostdin", "-n",
         "-i", input_path, "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", "scale=-2:1080:force_original_aspect_ratio=decrease",
+        "-vf", r"scale=-2:min(1080\,ih)", "-fpsmax", "30",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
+        "-maxrate", "5M", "-bufsize", "10M",
         "-pix_fmt", "yuv420p", "-profile:v", "high",
         "-c:a", "aac", "-b:a", "128k", "-ac", "2",
         "-movflags", "+faststart", out_path,
@@ -142,10 +143,14 @@ def convert_whatsapp_file(input_path: str, runner=None) -> DownloadResult:
     result = execute(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                      **({} if runner else no_window_kwargs()))
     if result.returncode != 0:
-        if not os.path.exists(out_path):
-            category, message = classify_error(result.stderr.decode(errors="ignore"))
-            return error_result(category, message, "")
-        return error_result("other", "Export failed; inspect partial output.", "")
+        # The output did not exist before this attempt. Remove only its partial file.
+        try:
+            if os.path.isfile(out_path):
+                os.remove(out_path)
+        except OSError:
+            pass
+        category, message = classify_error(result.stderr.decode(errors="ignore"))
+        return error_result(category, message, "")
     return DownloadResult(
         status="ok", path=out_path, extension="mp4",
         message=f"WhatsApp-ready video exported to {out_path}",
