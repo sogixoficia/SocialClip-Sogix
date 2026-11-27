@@ -21,8 +21,10 @@ def test_whatsapp_export_builds_safe_command(tmp_path, monkeypatch):
     assert cmd[cmd.index("-map") + 1] == "0:v:0"
     assert cmd.count("-map") == 2
     assert "0:a:0?" in cmd
-    assert "scale=-2:1080:force_original_aspect_ratio=decrease" in cmd
+    assert "min(1080" in cmd[cmd.index("-vf") + 1]
     assert "+faststart" in cmd
+    assert cmd[cmd.index("-fpsmax") + 1] == "30"
+    assert cmd[cmd.index("-maxrate") + 1] == "5M"
     assert "-n" in cmd
     assert "-y" not in cmd
 
@@ -34,3 +36,17 @@ def test_whatsapp_export_rejects_existing_output(tmp_path):
     result = convert_whatsapp_file(str(source))
     assert result.status != "ok"
     assert (tmp_path / "video_whatsapp.mp4").read_bytes() == b"existing"
+
+
+def test_whatsapp_export_cleans_partial_file_on_encoder_error(tmp_path):
+    source = tmp_path / "video.mp4"
+    source.write_bytes(b"original")
+
+    def failed_runner(cmd, **kwargs):
+        (tmp_path / "video_whatsapp.mp4").write_bytes(b"partial")
+        return SimpleNamespace(returncode=1, stderr=b"encoder error")
+
+    result = convert_whatsapp_file(str(source), runner=failed_runner)
+    assert result.status != "ok"
+    assert not (tmp_path / "video_whatsapp.mp4").exists()
+    assert source.read_bytes() == b"original"
