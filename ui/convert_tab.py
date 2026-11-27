@@ -95,6 +95,7 @@ class ConvertTab(QtWidgets.QWidget):
         self.conv_output_combo.setAccessibleName("Convert to format")
         for fmt in formats.for_kind("video") + formats.for_kind("audio"):
             self.conv_output_combo.addItem(fmt.label, fmt.key)
+        self.conv_output_combo.addItem("WhatsApp (MP4 1080p)", "whatsapp")
         saved_output = self.settings.value("convert/output")
         idx = self.conv_output_combo.findData(saved_output)
         self.conv_output_combo.setCurrentIndex(idx if idx >= 0 else 0)
@@ -231,8 +232,10 @@ class ConvertTab(QtWidgets.QWidget):
         # GIF has a fixed recipe (hardcoded scale=320); the combo must not
         # advertise a resolution it silently ignores.
         is_gif = fmt is not None and fmt.key == "gif"
+        is_whatsapp = self.conv_output_combo.currentData() == "whatsapp"
         force_copy = self.copy_combo.currentData() is True
-        self.conv_res_combo.setEnabled(not (is_audio or is_gif or force_copy))
+        self.copy_combo.setEnabled(not is_whatsapp)
+        self.conv_res_combo.setEnabled(not (is_audio or is_gif or force_copy or is_whatsapp))
 
     def _on_conv_res_changed(self, text):
         self.settings.setValue("convert/resolution", text)
