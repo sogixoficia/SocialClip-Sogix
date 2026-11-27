@@ -122,12 +122,45 @@ def _convert_to_format(input_path, fmt, copy_streams, target_resolution=None,
     )
 
 
+def convert_whatsapp_file(input_path: str, runner=None) -> DownloadResult:
+    """Create a separate WhatsApp-friendly MP4; never replace the original."""
+    if not os.path.isfile(input_path):
+        return error_result("not_found", "Input file does not exist.", "")
+    out_path = os.path.splitext(input_path)[0] + "_whatsapp.mp4"
+    if os.path.exists(out_path):
+        return error_result("other", "WhatsApp output already exists; original preserved.", "")
+    cmd = [
+        ffmpeg_path(), "-hide_banner", "-nostdin", "-n",
+        "-i", input_path, "-map", "0:v:0", "-map", "0:a:0?",
+        "-vf", "scale=-2:1080:force_original_aspect_ratio=decrease",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
+        "-pix_fmt", "yuv420p", "-profile:v", "high",
+        "-c:a", "aac", "-b:a", "128k", "-ac", "2",
+        "-movflags", "+faststart", out_path,
+    ]
+    execute = runner or subprocess.run
+    result = execute(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                     **({} if runner else no_window_kwargs()))
+    if result.returncode != 0:
+        if not os.path.exists(out_path):
+            category, message = classify_error(result.stderr.decode(errors="ignore"))
+            return error_result(category, message, "")
+        return error_result("other", "Export failed; inspect partial output.", "")
+    return DownloadResult(
+        status="ok", path=out_path, extension="mp4",
+        message=f"WhatsApp-ready video exported to {out_path}",
+    )
+
+
 def convert_file(input_path: str, output_type: str = None,
                  target_resolution: int = None, target_format: str = None,
                  copy_streams: bool = None) -> DownloadResult:
     try:
         if not os.path.exists(input_path):
             return error_result("not_found", "Input file does not exist.", "")
+
+        if target_format == "whatsapp":
+            return convert_whatsapp_file(input_path)
 
         if target_format is not None:
             fmt = get(target_format)
