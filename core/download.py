@@ -1,5 +1,7 @@
 import os
+import shutil
 import subprocess
+import tempfile
 
 from core.clip import ClipSpec, clip_ffmpeg_args
 from core.formats import EDITOR_SAFE_A
@@ -162,6 +164,33 @@ def _section_range(clip):
     return lambda info, ydl: [rng]
 
 
+def _publish_unique(source, destination_dir):
+    """Publish a completed download without ever replacing an existing file.
+
+    A hard link publishes an already-complete file atomically. O_EXCL is a
+    fallback for filesystems that do not support hard links.
+    """
+    name, ext = os.path.splitext(os.path.basename(source))
+    for index in range(100000):
+        suffix = '' if index == 0 else '_%03d' % index
+        target = os.path.join(destination_dir, name + suffix + ext)
+        try:
+            os.link(source, target)
+        except FileExistsError:
+            continue
+        except OSError:
+            try:
+                with open(source, 'rb') as src, open(target, 'xb') as dst:
+                    shutil.copyfileobj(src, dst)
+            except FileExistsError:
+                continue
+            except Exception:
+                _discard(target)
+                raise
+        return target
+    raise OSError('Too many files with the same name')
+
+
 def download_one(url, outtmpl, output_type, convert, target_resolution,
                  cookies_file=None, progress=None, cancel=None,
                  subtitles="off", embed_thumbnail=False, format_id=None,
@@ -172,13 +201,29 @@ def download_one(url, outtmpl, output_type, convert, target_resolution,
     `history` is any object with an .add(entry) method; `source` labels the
     caller ("single", "queue", "cli"). Recording can never fail the download.
     """
-    result = _run_download(
-        url, outtmpl, output_type, convert, target_resolution,
-        cookies_file=cookies_file, progress=progress, cancel=cancel,
-        subtitles=subtitles, embed_thumbnail=embed_thumbnail,
-        format_id=format_id, clip=clip, archive=archive,
-        cookies_from_browser=cookies_from_browser,
-    )
+    output_dir = os.path.dirname(os.path.abspath(outtmpl))
+    os.makedirs(output_dir, exist_ok=True)
+    # Each invocation gets a private workspace: yt-dlp and ffmpeg may safely
+    # overwrite their intermediate names without touching previous downloads.
+    with tempfile.TemporaryDirectory(prefix='.socialclip-', dir=output_dir) as staging:
+        staged_template = os.path.join(staging, os.path.basename(outtmpl))
+        result = _run_download(
+            url, staged_template, output_type, convert, target_resolution,
+            cookies_file=cookies_file, progress=progress, cancel=cancel,
+            subtitles=subtitles, embed_thumbnail=embed_thumbnail,
+            format_id=format_id, clip=clip, archive=archive,
+            cookies_from_browser=cookies_from_browser,
+        )
+        path = getattr(result, 'path', '') or ''
+        # Preserve externally returned paths in tests and archive skip cases.
+        if (getattr(result, 'status', '') == 'ok' and os.path.isfile(path)
+                and os.path.dirname(os.path.abspath(path)) == staging):
+            result.path = _publish_unique(path, output_dir)
+            for filename in os.listdir(staging):
+                if filename.endswith(('.srt', '.vtt', '.ass')):
+                    _publish_unique(os.path.join(staging, filename), output_dir)
+            result.title = os.path.splitext(os.path.basename(result.path))[0]
+            result.message = (result.message or '').replace(path, result.path)
     if getattr(result, "status", "") == "ok":
         path = getattr(result, "path", "") or ""
         # yt-dlp can report success without writing anything (a file it
