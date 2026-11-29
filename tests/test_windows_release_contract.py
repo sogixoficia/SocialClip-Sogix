@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_sogix_version_is_bumped():
     version = (ROOT / "core/version.py").read_text(encoding="utf-8")
-    assert '__version__ = "0.15.1"' in version
+    assert '__version__ = "0.15.2"' in version
 
 
 def test_release_is_windows_only_and_collects_tiktok_backend():
