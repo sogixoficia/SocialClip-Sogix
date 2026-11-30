@@ -1,4 +1,4 @@
-"""Generate the SocialClip Downloader app icon (flat, minimal, no gradients).
+"""Generate the SocialClip Sogix app icon (flat, minimal, no gradients).
 
 Run:  python assets/make_icon.py
 
@@ -26,41 +26,29 @@ def _rounded_square(size, radius, fill):
     return img
 
 
-def _arrow(draw, size):
-    """A chunky download arrow: thick stem, wide head, centered."""
-    cx = size // 2
-    stem_w = int(size * 0.16)
-    stem_top = int(size * 0.24)
-    stem_bottom = int(size * 0.52)
-    head_w = int(size * 0.46)
-    head_top = int(size * 0.48)
-    head_bottom = int(size * 0.74)
+def _mark(draw, size):
+    """Video frame, play glyph and download badge, legible at 16 px."""
+    s = size / CANVAS
 
-    # stem
-    draw.rectangle(
-        (cx - stem_w // 2, stem_top, cx + stem_w // 2, stem_bottom),
-        fill=ACCENT,
-    )
-    # head (triangle)
-    draw.polygon(
-        [
-            (cx - head_w // 2, head_top),
-            (cx + head_w // 2, head_top),
-            (cx, head_bottom),
-        ],
-        fill=ACCENT,
-    )
+    def p(value):
+        return round(value * s)
 
-
-def _tray(draw, size):
-    """A flat baseline the arrow lands in, reading as 'saved to disk'."""
-    margin = int(size * 0.24)
-    y = int(size * 0.82)
-    thickness = int(size * 0.07)
     draw.rounded_rectangle(
-        (margin, y, size - margin, y + thickness),
-        radius=thickness // 2,
-        fill=FOREGROUND,
+        (p(102), p(104), p(410), p(378)),
+        radius=p(50), outline=FOREGROUND, width=max(1, p(31)),
+    )
+    draw.polygon(
+        [(p(206), p(170)), (p(206), p(310)), (p(314), p(240))],
+        fill=ACCENT,
+    )
+    draw.ellipse((p(300), p(294), p(440), p(434)), fill=ACCENT)
+    draw.line(
+        [(p(370), p(318)), (p(370), p(389))],
+        fill=BACKGROUND, width=max(1, p(18)),
+    )
+    draw.polygon(
+        [(p(340), p(367)), (p(400), p(367)), (p(370), p(404))],
+        fill=BACKGROUND,
     )
 
 
@@ -68,8 +56,7 @@ def build_icon(size=CANVAS):
     radius = int(size * 0.22)
     icon = _rounded_square(size, radius, BACKGROUND)
     draw = ImageDraw.Draw(icon)
-    _arrow(draw, size)
-    _tray(draw, size)
+    _mark(draw, size)
     return icon
 
 
