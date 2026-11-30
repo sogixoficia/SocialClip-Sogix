@@ -351,9 +351,6 @@ class SingleTab(QtWidgets.QWidget):
         self.download_btn.setStyleSheet(primary_button_style())
         self.download_btn.clicked.connect(self.on_download)
         download_bar.addWidget(self.download_btn)
-        self.four_download_btn = QtWidgets.QPushButton("Baixar até 4 vídeos")
-        self.four_download_btn.clicked.connect(self.on_download_four)
-        download_bar.addWidget(self.four_download_btn)
         download_bar.addStretch(1)
         main.addLayout(download_bar)
 
@@ -995,6 +992,9 @@ class SingleTab(QtWidgets.QWidget):
             self.download_btn.setEnabled(False)
             self.download_btn.setText("Cancelling...")
             self.log("Cancelling the download...")
+            return
+        if any(entry.text().strip() for entry in self.extra_url_inputs):
+            self.on_download_four()
             return
         url = self.url_input.text().strip()
         if not url:
