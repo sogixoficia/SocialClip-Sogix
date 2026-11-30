@@ -1,0 +1,32 @@
+name: Attach existing Windows release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified Windows build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SocialClip-Sogix-Windows-sogix-v0.15.2
+          run-id: 46329356134
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: Publish Windows executables to existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s dist/SocialClip-Sogix-Windows.exe
+          test -s dist/SocialClip-Sogix-CLI.exe
+          test -s dist/SHA256SUMS.txt
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release upload sogix-v0.15.2 ./* --repo "${GITHUB_REPOSITORY}"
