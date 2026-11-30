@@ -48,7 +48,7 @@ class MainWindow(QtWidgets.QWidget):
         super().__init__()
         from socialclip_downloader import __version__
         self.__version__ = __version__
-        self.setWindowTitle(f"SocialClip Downloader v{__version__}")
+        self.setWindowTitle(f"SocialClip Sogix v{__version__}")
         self.setMinimumSize(820, 520)
         self.cookies_file = {"path": ""}
         self.settings = QtCore.QSettings()
@@ -505,8 +505,8 @@ class MainWindow(QtWidgets.QWidget):
     def show_about(self):
         QtWidgets.QMessageBox.about(
             self,
-            "About SocialClip Downloader",
-            "<b>SocialClip Downloader v%s</b><br><br>"
+            "About SocialClip Sogix",
+            "<b>SocialClip Sogix v%s</b><br><br>"
             "Download video and audio from YouTube, TikTok, Instagram, "
             "Facebook, Bilibili, Douyin and other yt-dlp sites.<br><br>"
             "Built with PyQt5 and yt-dlp. All processing is local: no "
