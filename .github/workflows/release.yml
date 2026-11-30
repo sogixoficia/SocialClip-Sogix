@@ -107,5 +107,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release create "$tag" artifacts/*/* --repo "${GITHUB_REPOSITORY}" \
-            --title "$tag" --generate-notes
+          if gh release view "$tag" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$tag" artifacts/*/* --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "$tag" artifacts/*/* --repo "${GITHUB_REPOSITORY}" \
+              --title "$tag" --generate-notes
+          fi
