@@ -59,3 +59,43 @@ def test_download_tab_exposes_four_numbered_fields_and_emits_batch(monkeypatch, 
     assert seen[0][1]["outtmpl"].startswith(str(tmp_path))
     tab.close()
     assert app is not None
+
+
+def test_primary_download_routes_multiple_filled_fields_to_queue(tmp_path):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5 import QtWidgets
+    from ui.single_tab import SingleTab
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    tab = SingleTab({"path": ""})
+    tab.save_dir_input.setText(str(tmp_path))
+    urls = ["https://www.instagram.com/reel/AAAA/",
+            "https://www.instagram.com/reel/BBBB/"]
+    tab.url_input.setText(urls[0])
+    tab.extra_url_inputs[0].setText(urls[1])
+    emitted = []
+    tab.batch_requested.connect(lambda items, options: emitted.append(items))
+    tab.on_download()
+    assert emitted == [urls]
+    assert not hasattr(tab, "four_download_btn")
+    tab.close()
+    assert app is not None
+
+
+def test_primary_download_keeps_single_video_flow_without_extra_fields():
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5 import QtWidgets
+    from ui.single_tab import SingleTab
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    tab = SingleTab({"path": ""})
+    tab.url_input.setText("https://www.instagram.com/reel/AAAA/")
+    emitted = []
+    tab.batch_requested.connect(lambda items, options: emitted.append(items))
+    tab.on_download()
+    assert emitted == []
+    assert tab.worker is None
+    tab.close()
+    assert app is not None
