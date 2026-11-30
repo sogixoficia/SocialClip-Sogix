@@ -18,6 +18,24 @@ def looks_like_url(text: str) -> bool:
     return bool(_HOSTISH.match(text))
 
 
+def collect_video_urls(fields):
+    """Validate up to four individual video fields, preserving their order."""
+    from sites.collections import classify_url
+
+    urls, rejected, seen = [], [], set()
+    for raw in list(fields)[:4]:
+        url = (raw or "").strip()
+        if not url:
+            continue
+        key = url.rstrip("/").lower()
+        if key in seen or not looks_like_url(url) or classify_url(url) == "collection":
+            rejected.append(url)
+            continue
+        seen.add(key)
+        urls.append(url)
+    return urls, rejected
+
+
 def reveal_command(path: str, platform: str = None) -> list:
     """Build the command that reveals `path` in the OS file manager.
 

@@ -18,7 +18,8 @@ from utils.file_utils import (
     resolution_to_convert,
 )
 from utils.ydl_opts import strip_ansi
-from utils.ui_helpers import looks_like_url, reveal_in_folder
+from utils.ui_helpers import looks_like_url, reveal_in_folder, collect_video_urls
+from core.queue import build_job_options
 from core.clip import resolve_range
 from core.formats import download_format_label
 from core.presets import Preset, PresetStore, default_presets_path
@@ -135,6 +136,7 @@ class ThumbnailWorker(QtCore.QThread):
 
 class SingleTab(QtWidgets.QWidget):
     collection_requested = QtCore.pyqtSignal(str)
+    batch_requested = QtCore.pyqtSignal(list, dict)
 
     def __init__(self, cookies_file_ref):
         super().__init__()
@@ -180,7 +182,7 @@ class SingleTab(QtWidgets.QWidget):
         self._url_timer.setInterval(600)
         self._url_timer.timeout.connect(self._maybe_autofetch)
         self.url_input.textChanged.connect(self._on_url_text_changed)
-        url_label = QtWidgets.QLabel("URL:")
+        url_label = QtWidgets.QLabel("Campo 01:")
         url_label.setBuddy(self.url_input)
         url_row.addWidget(url_label)
         url_row.addWidget(self.url_input)
@@ -188,6 +190,19 @@ class SingleTab(QtWidgets.QWidget):
         self.fetch_meta_btn.clicked.connect(self.on_fetch_metadata)
         url_row.addWidget(self.fetch_meta_btn)
         main.addLayout(url_row)
+
+        self.extra_url_inputs = []
+        for index in range(2, 5):
+            row = QtWidgets.QHBoxLayout()
+            label = QtWidgets.QLabel("Campo %02d:" % index)
+            entry = QtWidgets.QLineEdit()
+            entry.setAccessibleName("Video URL %d" % index)
+            entry.setPlaceholderText("Cole o link do vídeo %d" % index)
+            label.setBuddy(entry)
+            row.addWidget(label)
+            row.addWidget(entry)
+            main.addLayout(row)
+            self.extra_url_inputs.append(entry)
 
         # --- Video Info (hidden until fetch) ---
         self.info_section = QtWidgets.QWidget()
@@ -336,6 +351,9 @@ class SingleTab(QtWidgets.QWidget):
         self.download_btn.setStyleSheet(primary_button_style())
         self.download_btn.clicked.connect(self.on_download)
         download_bar.addWidget(self.download_btn)
+        self.four_download_btn = QtWidgets.QPushButton("Baixar até 4 vídeos")
+        self.four_download_btn.clicked.connect(self.on_download_four)
+        download_bar.addWidget(self.four_download_btn)
         download_bar.addStretch(1)
         main.addLayout(download_bar)
 
@@ -947,6 +965,29 @@ class SingleTab(QtWidgets.QWidget):
             self.log(message)
         else:
             self.log(f"Metadata fetch failed: {message}")
+
+    def on_download_four(self):
+        fields = [self.url_input.text()] + [item.text() for item in self.extra_url_inputs]
+        urls, rejected = collect_video_urls(fields)
+        if not urls:
+            self.show_hint("Cole ao menos um link de vídeo válido nos quatro campos.")
+            return
+        if rejected:
+            self.show_hint("%d link(s) inválidos, duplicados ou de perfil ignorados." % len(rejected))
+        else:
+            self.show_hint("")
+
+        save_dir = self.save_dir_input.text().strip() or default_download_folder()
+        output_type = self.output_combo.currentData() or "MP4"
+        resolution = self.resolution_combo.currentText()
+        converted = bool(resolution_to_convert(resolution))
+        options = build_job_options(
+            save_dir, output_type, resolution if converted else "0",
+            self._get_cookies_path(), self.subtitle_combo.currentData(),
+            self.settings.value("cookies/browser", "") or "",
+        )
+        options["convert"] = output_type == "MP4" and converted
+        self.batch_requested.emit(urls, options)
 
     def on_download(self):
         if self.worker and self.worker.isRunning():

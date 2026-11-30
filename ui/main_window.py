@@ -175,10 +175,15 @@ class MainWindow(QtWidgets.QWidget):
             )
 
         self.single_tab.collection_requested.connect(self._route_collection)
+        self.single_tab.batch_requested.connect(self._route_four_downloads)
 
     def _route_collection(self, url):
         self.tabs.setCurrentWidget(self.batch_tab)
         self.batch_tab.expand_collection_url(url)
+
+    def _route_four_downloads(self, urls, options):
+        self.tabs.setCurrentWidget(self.batch_tab)
+        self.batch_tab.enqueue_and_start(urls, options, jobs=4)
 
     def _on_tab_changed(self, index):
         """Refresh History when it is shown, so its status is never stale."""
