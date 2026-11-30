@@ -577,6 +577,20 @@ class QueueTab(QtWidgets.QWidget):
         self._expand_queue.extend(collections)
         self._expand_next()
 
+    def enqueue_and_start(self, urls, options, jobs=4):
+        """Use the persistent Queue for Download-tab multi-URL requests."""
+        if not urls:
+            return
+        self.queue.add_many(urls, dict(options))
+        self.queue.store.save()
+        self.refresh_table()
+        self.batch_log("Adicionados %d vídeo(s) pelos quatro campos." % len(urls))
+        if self.queue_worker and self.queue_worker.isRunning():
+            self.batch_log("A fila já está em execução; novos itens aguardam vaga.")
+            return
+        self.jobs_spin.setValue(jobs)
+        self.start_queue(confirm=False)
+
     def _show_cookie_for_url(self, url):
         """Reflect the file this URL will use, so the box is not a stale path.
 

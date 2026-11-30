@@ -201,3 +201,19 @@ def test_runs_up_to_jobs_at_once(monkeypatch):
     QueueWorker(q, jobs=3).run()
 
     assert all(j.state == "done" for j in q.jobs)
+
+
+def test_four_downloads_really_run_concurrently(monkeypatch):
+    _app()
+    q = Queue()
+    for i in range(4):
+        q.add("https://a.com/%d" % i, {})
+    barrier = threading.Barrier(4, timeout=5)
+
+    def fake_download_one(url, **kw):
+        barrier.wait()
+        return DownloadResult(status="ok", url=url, path="C:/o.mp4", message="ok")
+
+    monkeypatch.setattr("workers.queue_worker.download_one", fake_download_one)
+    QueueWorker(q, jobs=4).run()
+    assert all(job.state == "done" for job in q.jobs)
