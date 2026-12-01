@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_sogix_version_is_bumped():
     version = (ROOT / "core/version.py").read_text(encoding="utf-8")
-    assert '__version__ = "0.15.5"' in version
+    assert '__version__ = "0.15.6"' in version
 
 
 def test_release_is_windows_only_and_collects_tiktok_backend():
@@ -17,8 +17,23 @@ def test_release_is_windows_only_and_collects_tiktok_backend():
     assert workflow.count("--collect-all curl_cffi") >= 2
     assert "python -m pytest -q" in workflow
     assert "sha256sum" in workflow
+    assert "SocialClip-Sogix-Setup.exe" in workflow
+    assert "Inno Setup" in workflow
     assert "imageio-ffmpeg" in workflow
     assert "deno" in workflow
+
+
+def test_installer_preserves_existing_state_and_shortcut():
+    script = (ROOT / "installer/SocialClip.iss").read_text(encoding="utf-8")
+    assert "PrivilegesRequired=lowest" in script
+    assert "{localappdata}\\Programs\\SocialClip" in script
+    assert "SocialClip.previous.exe" in script
+    assert "DeinitializeSetup" in script
+    assert "ewWaitUntilTerminated" in script
+    assert "HealthExitCode <> 0" in script
+    assert "{autodesktop}\\SocialClip Downloader" in script
+    assert "{app}\\SocialClip.exe" in script
+    assert "AppData\\Local\\SocialClip Downloader" not in script
 
 
 def test_ci_accepts_sogix_version_tag():
