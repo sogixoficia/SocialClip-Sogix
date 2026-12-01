@@ -15,17 +15,15 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-GITHUB_OWNER = "petra-dot"
-REPO = "socialclip-downloader"
+GITHUB_OWNER = "sogixoficia"
+REPO = "SocialClip-Sogix"
 LATEST_API = "https://api.github.com/repos/%s/%s/releases/latest" % (GITHUB_OWNER, REPO)
 RELEASE_PAGE = "https://github.com/%s/%s/releases/latest" % (GITHUB_OWNER, REPO)
 
 ALLOWED_HOSTS = ("github.com", "objects.githubusercontent.com")
 
 ASSET_BY_PLATFORM = {
-    "win32": "socialclip-downloader-windows.exe",
-    "darwin": "socialclip-downloader-macos",
-    "linux": "socialclip-downloader-linux",
+    "win32": "SocialClip-Sogix-Setup.exe",
 }
 
 
@@ -75,7 +73,8 @@ def release_from_json(data) -> ReleaseInfo:
         assets.append(AssetInfo(name=name, download_url=url, digest=hex_digest))
     return ReleaseInfo(
         tag=tag,
-        version=tag.lstrip("v"),
+        version=(tag[len("sogix-v"):] if tag.startswith("sogix-v")
+                 else tag.lstrip("v")),
         page_url=data.get("html_url") or RELEASE_PAGE,
         assets=assets,
     )
