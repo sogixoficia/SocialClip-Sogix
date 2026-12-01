@@ -147,10 +147,19 @@ standalone executable on Windows, run `build.bat`.
 
 ## Updates
 
-SocialClip checks GitHub Releases at most once a day and shows a small indicator in
-the top right when a newer version is out; **Help → Check for updates** forces a
-check. On Windows the app downloads the new build, verifies its SHA-256 digest, and
-installs it with a restart. Elsewhere it opens the release page instead.
+**Windows (v0.15.6+):** download `SocialClip-Sogix-Setup.exe` from
+[SOGIX Releases](https://github.com/sogixoficia/SocialClip-Sogix/releases/latest).
+The per-user installer uses `%LOCALAPPDATA%\Programs\SocialClip`, updates the
+Desktop and Start Menu shortcuts, preserves the previous executable as
+`SocialClip.previous.exe`, and leaves the per-user data directory untouched.
+If the installer fails or its CLI health check fails, it restores the previous
+executable. The rollback does not cover failures that occur *after* successful
+installation; keep the previous executable until the new release is validated.
+
+SocialClip checks the official SOGIX GitHub Releases at most once a day;
+**Help → Check for updates** forces a check. It downloads the installer,
+requires the published SHA-256 digest, and then opens Windows Setup. The
+download alone does not silently replace the running executable.
 
 ## Command-line usage
 
