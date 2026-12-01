@@ -1,3 +1,3 @@
 """The app version, importable without pulling in Qt."""
 
-__version__ = "0.15.5"
+__version__ = "0.15.6"
