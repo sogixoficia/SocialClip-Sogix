@@ -78,11 +78,23 @@ jobs:
             --add-binary "bundled/deno.exe:bundled" cli.py
           ./dist/SocialClip-Sogix-CLI.exe --help
 
+      - name: Build per-user installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+          }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not available" }
+          $version = python -c "from core.version import __version__; print(__version__)"
+          & $iscc "/DAppVersion=$version" "installer\SocialClip.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+
       - name: Checksums
         shell: bash
         run: |
           cd dist
-          sha256sum SocialClip-Sogix-Windows.exe SocialClip-Sogix-CLI.exe > SHA256SUMS.txt
+          sha256sum SocialClip-Sogix-Windows.exe SocialClip-Sogix-CLI.exe SocialClip-Sogix-Setup.exe > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
@@ -91,6 +103,7 @@ jobs:
           path: |
             dist/SocialClip-Sogix-Windows.exe
             dist/SocialClip-Sogix-CLI.exe
+            dist/SocialClip-Sogix-Setup.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
