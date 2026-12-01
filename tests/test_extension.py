@@ -133,8 +133,8 @@ def test_firefox_xpi_url_points_at_the_release_asset():
     from core.extension import firefox_xpi_url
 
     assert firefox_xpi_url("1.2.3") == (
-        "https://github.com/petra-dot/socialclip-downloader/releases/download/"
-        "v1.2.3/socialclip-firefox.xpi"
+        "https://github.com/sogixoficia/SocialClip-Sogix/releases/download/"
+        "sogix-v1.2.3/socialclip-firefox.xpi"
     )
 
 

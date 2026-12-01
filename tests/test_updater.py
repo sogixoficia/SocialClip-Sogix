@@ -2,12 +2,20 @@ import pytest
 
 from core.updater import (
     AssetInfo,
+    GITHUB_OWNER,
+    REPO,
+    LATEST_API,
     is_newer,
     parse_version,
     release_from_json,
     select_asset,
     verify_digest,
 )
+
+
+def test_updates_use_official_sogix_repository():
+    assert (GITHUB_OWNER, REPO) == ("sogixoficia", "SocialClip-Sogix")
+    assert LATEST_API.endswith("/sogixoficia/SocialClip-Sogix/releases/latest")
 
 
 @pytest.mark.parametrize(
@@ -42,7 +50,7 @@ def test_is_newer(latest, current, expected):
 
 def test_release_from_json_full():
     data = {
-        "tag_name": "v0.10.0",
+        "tag_name": "sogix-v0.10.0",
         "html_url": "https://github.com/petra-dot/socialclip-downloader/releases/tag/v0.10.0",
         "assets": [
             {"name": "socialclip-downloader-windows.exe",
@@ -53,7 +61,7 @@ def test_release_from_json_full():
         ],
     }
     release = release_from_json(data)
-    assert release.tag == "v0.10.0"
+    assert release.tag == "sogix-v0.10.0"
     assert release.version == "0.10.0"
     assert release.assets[0].digest == "abc123"
     assert release.assets[1].digest is None
@@ -72,11 +80,12 @@ def test_release_from_json_drops_incomplete_assets():
 
 def test_select_asset_by_platform():
     assets = [
-        AssetInfo("socialclip-downloader-windows.exe", "u1", "d1"),
+        AssetInfo("SocialClip-Sogix-Setup.exe", "u0", "d0"),
+        AssetInfo("SocialClip-Sogix-Windows.exe", "u1", "d1"),
         AssetInfo("socialclip-downloader-macos", "u2", "d2"),
     ]
-    assert select_asset(assets, "win32").name.endswith("windows.exe")
-    assert select_asset(assets, "darwin").name.endswith("macos")
+    assert select_asset(assets, "win32").name == "SocialClip-Sogix-Setup.exe"
+    assert select_asset(assets, "darwin") is None
     assert select_asset(assets, "linux") is None
 
 

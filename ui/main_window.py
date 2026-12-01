@@ -336,10 +336,10 @@ class MainWindow(QtWidgets.QWidget):
         if not show_update_ready(self, self._update_release.version):
             return
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) if os.name == "nt" else 0
-        subprocess.Popen(
-            [self._update_path, "--apply-update", "--target", sys.executable],
-            creationflags=flags, close_fds=True,
-        )
+        command = ([self._update_path, "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"]
+                   if self._update_asset.name == "SocialClip-Sogix-Setup.exe"
+                   else [self._update_path, "--apply-update", "--target", sys.executable])
+        subprocess.Popen(command, creationflags=flags, close_fds=True)
         QtWidgets.QApplication.quit()
 
     def paste_url(self):

@@ -168,7 +168,7 @@ def firefox_xpi_url(version: str) -> str:
     """The signed add-on attached to this version's GitHub release."""
     from core.updater import GITHUB_OWNER, REPO
 
-    return "https://github.com/%s/%s/releases/download/v%s/%s" % (
+    return "https://github.com/%s/%s/releases/download/sogix-v%s/%s" % (
         GITHUB_OWNER,
         REPO,
         version,
