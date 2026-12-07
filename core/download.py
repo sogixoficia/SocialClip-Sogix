@@ -218,6 +218,22 @@ def download_one(url, outtmpl, output_type, convert, target_resolution,
         # Preserve externally returned paths in tests and archive skip cases.
         if (getattr(result, 'status', '') == 'ok' and os.path.isfile(path)
                 and os.path.dirname(os.path.abspath(path)) == staging):
+            if output_type == "MP4":
+                from core.size_limit import limit_mp4, SizeLimitCancelled
+                try:
+                    compressed = limit_mp4(path, cancel=cancel)
+                except SizeLimitCancelled:
+                    return error_result("cancelled", "Cancelled.", url)
+                except Exception:
+                    preserved = _publish_unique(path, output_dir)
+                    return error_result(
+                        "ffmpeg",
+                        "Limite de 95 MB nao atingido. Original preservado: "
+                        + preserved, url,
+                    )
+                if compressed:
+                    result.bytes = os.path.getsize(path)
+                    result.message = "Compactado para ate 95 MB: " + path
             result.path = _publish_unique(path, output_dir)
             for filename in os.listdir(staging):
                 if filename.endswith(('.srt', '.vtt', '.ass')):
