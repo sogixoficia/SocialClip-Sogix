@@ -282,6 +282,18 @@ class SingleTab(QtWidgets.QWidget):
         out_row.addWidget(self.resolution_combo)
         out_row.addStretch()
         main.addLayout(out_row)
+        size_row = QtWidgets.QHBoxLayout()
+        size_row.addWidget(QtWidgets.QLabel("Tamanho máximo:"))
+        self.size_limit_combo = QtWidgets.QComboBox()
+        self.size_limit_combo.setAccessibleName("Tamanho máximo do vídeo")
+        for label, limit in (("Original", 0), ("50 MB", 50000000), ("95 MB (recomendado)", 95000000), ("100 MB", 100000000)):
+            self.size_limit_combo.addItem(label, limit)
+        index = self.size_limit_combo.findData(self.settings.value("download/size_limit", 95000000, type=int))
+        self.size_limit_combo.setCurrentIndex(index if index >= 0 else 2)
+        self.size_limit_combo.currentIndexChanged.connect(lambda _: self.settings.setValue("download/size_limit", self.size_limit_combo.currentData()))
+        size_row.addWidget(self.size_limit_combo)
+        size_row.addStretch(1)
+        main.addLayout(size_row)
         self.output_combo.currentIndexChanged.connect(self._sync_output_state)
         self._sync_output_state()
 
@@ -779,6 +791,7 @@ class SingleTab(QtWidgets.QWidget):
         """The resolution only applies to video, and only when a height is set."""
         is_video = self.output_combo.currentData() == "MP4"
         self.resolution_combo.setEnabled(is_video)
+        self.size_limit_combo.setEnabled(is_video)
         if not is_video:
             self.resolution_combo.setCurrentText(BEST_RESOLUTION)
         self.resolution_combo.setToolTip(
@@ -984,6 +997,7 @@ class SingleTab(QtWidgets.QWidget):
             self.settings.value("cookies/browser", "") or "",
         )
         options["convert"] = output_type == "MP4" and converted
+        options["max_video_bytes"] = self.size_limit_combo.currentData()
         self.batch_requested.emit(urls, options)
 
     def on_download(self):
@@ -1072,6 +1086,7 @@ class SingleTab(QtWidgets.QWidget):
             cookies_file=self._get_cookies_path(), clip=clip,
             subtitles=self.subtitle_combo.currentData(),
             cookies_from_browser=self.settings.value("cookies/browser", "") or "",
+            max_video_bytes=self.size_limit_combo.currentData(),
         )
         self.worker.status_signal.connect(self.log)
         self.worker.progress_signal.connect(self._on_progress)
