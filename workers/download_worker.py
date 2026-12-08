@@ -10,7 +10,7 @@ class DownloadWorker(QtCore.QThread):
     path_signal = QtCore.pyqtSignal(str)
     result_signal = QtCore.pyqtSignal(object)  # a core.manifest.DownloadResult
 
-    def __init__(self, url, outtmpl, convert, target_resolution, output_type, cookies_file=None, clip=None, subtitles="off", cookies_from_browser=""):
+    def __init__(self, url, outtmpl, convert, target_resolution, output_type, cookies_file=None, clip=None, subtitles="off", cookies_from_browser="", max_video_bytes=95000000):
         super().__init__()
         self.url = url
         self.outtmpl = outtmpl
@@ -21,6 +21,7 @@ class DownloadWorker(QtCore.QThread):
         self.clip = clip
         self.subtitles = subtitles
         self.cookies_from_browser = cookies_from_browser
+        self.max_video_bytes = max_video_bytes
         self._cancel = threading.Event()
         self.cancelled = False
 
@@ -47,6 +48,7 @@ class DownloadWorker(QtCore.QThread):
             cancel=self._cancel.is_set,
             history=HistoryStore(),
             source="single",
+            max_video_bytes=self.max_video_bytes,
         )
         self.cancelled = result.error_category == "cancelled"
         self.result_signal.emit(result)
