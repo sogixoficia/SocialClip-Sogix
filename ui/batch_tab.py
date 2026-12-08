@@ -260,6 +260,17 @@ class QueueTab(QtWidgets.QWidget):
         queue_opts_layout.addWidget(self.apply_options_btn)
         queue_opts_layout.addStretch(1)
         queue_layout.addLayout(queue_opts_layout)
+        size_row = QtWidgets.QHBoxLayout()
+        size_row.addWidget(QtWidgets.QLabel("Tamanho máximo:"))
+        self.batch_size_limit_combo = QtWidgets.QComboBox()
+        for label, limit in (("Original", 0), ("50 MB", 50000000), ("95 MB (recomendado)", 95000000), ("100 MB", 100000000)):
+            self.batch_size_limit_combo.addItem(label, limit)
+        index = self.batch_size_limit_combo.findData(self.settings.value("batch/size_limit", 95000000, type=int))
+        self.batch_size_limit_combo.setCurrentIndex(index if index >= 0 else 2)
+        self.batch_size_limit_combo.currentIndexChanged.connect(lambda _: self.settings.setValue("batch/size_limit", self.batch_size_limit_combo.currentData()))
+        size_row.addWidget(self.batch_size_limit_combo)
+        size_row.addStretch(1)
+        queue_layout.addLayout(size_row)
 
         cookies_row = QtWidgets.QHBoxLayout()
         cookies_label = QtWidgets.QLabel("Cookies file:")
@@ -447,7 +458,7 @@ class QueueTab(QtWidgets.QWidget):
 
     def _job_options(self):
         save_dir = self.batch_save_dir_input.text().strip() or default_download_folder()
-        return build_job_options(
+        options = build_job_options(
             save_dir,
             self.batch_output_combo.currentData() or "MP4",
             self.batch_resolution_combo.currentText(),
@@ -455,6 +466,8 @@ class QueueTab(QtWidgets.QWidget):
             self.batch_subtitle_combo.currentData(),
             self.settings.value("cookies/browser", "") or "",
         )
+        options["max_video_bytes"] = self.batch_size_limit_combo.currentData()
+        return options
 
     def _queued_urls(self):
         return [job.url for job in self.queue.jobs]
