@@ -43,6 +43,7 @@ class QueueWorker(QtCore.QThread):
             archive=self.archive,
             history=HistoryStore(),
             source="queue",
+            max_video_bytes=opts.get("max_video_bytes", 95000000),
         )
 
     def _emit_running(self, job):

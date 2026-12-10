@@ -195,7 +195,7 @@ def download_one(url, outtmpl, output_type, convert, target_resolution,
                  cookies_file=None, progress=None, cancel=None,
                  subtitles="off", embed_thumbnail=False, format_id=None,
                  clip=None, archive=None, cookies_from_browser=None,
-                 history=None, source=""):
+                 history=None, source="", max_video_bytes=0):
     """Download one URL, recording a successful result in `history`.
 
     `history` is any object with an .add(entry) method; `source` labels the
@@ -218,6 +218,20 @@ def download_one(url, outtmpl, output_type, convert, target_resolution,
         # Preserve externally returned paths in tests and archive skip cases.
         if (getattr(result, 'status', '') == 'ok' and os.path.isfile(path)
                 and os.path.dirname(os.path.abspath(path)) == staging):
+            if output_type == "MP4" and max_video_bytes:
+                from core.size_limit import compress_to_limit
+                try:
+                    compressed = compress_to_limit(path, max_video_bytes, cancel)
+                except InterruptedError:
+                    return error_result("cancelled", "Cancelled.", url)
+                except Exception as exc:
+                    recovery = os.path.join(output_dir, "SocialClip-recovery")
+                    os.makedirs(recovery, exist_ok=True)
+                    saved = _publish_unique(path, recovery)
+                    return error_result("ffmpeg", f"Size limit failed: {exc}. Original preserved: {saved}", url)
+                if compressed:
+                    result.bytes = os.path.getsize(path)
+                    result.message = f"Compressed to {result.bytes} bytes: {path}"
             result.path = _publish_unique(path, output_dir)
             for filename in os.listdir(staging):
                 if filename.endswith(('.srt', '.vtt', '.ass')):

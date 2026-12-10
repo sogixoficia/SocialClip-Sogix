@@ -43,6 +43,16 @@ jobs:
           print("ffmpeg bytes:", os.stat("bundled/ffmpeg.exe").st_size)
           PY
 
+      - name: Bundle FFprobe
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          $probe = Get-ChildItem "$env:ChocolateyInstall\lib\ffmpeg\tools" -Filter ffprobe.exe -Recurse | Select-Object -First 1
+          if (-not $probe) { throw "FFprobe missing" }
+          Copy-Item $probe.FullName bundled/ffprobe.exe
+          & ./bundled/ffprobe.exe -version
+          if ($LASTEXITCODE -ne 0) { throw "FFprobe failed" }
+
       - name: Bundle verified Deno
         shell: bash
         run: |
@@ -67,6 +77,7 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed \
             --name SocialClip-Sogix-Windows --collect-all curl_cffi \
+            --add-binary "bundled/ffprobe.exe:." \
             --add-binary "bundled/ffmpeg.exe:." \
             --add-binary "bundled/deno.exe:bundled" \
             --add-data "assets/icon.ico:assets" \
@@ -74,6 +85,7 @@ jobs:
             socialclip_downloader.py
           python -m PyInstaller --noconfirm --onefile --console \
             --name SocialClip-Sogix-CLI --collect-all curl_cffi \
+            --add-binary "bundled/ffprobe.exe:." \
             --add-binary "bundled/ffmpeg.exe:." \
             --add-binary "bundled/deno.exe:bundled" cli.py
           ./dist/SocialClip-Sogix-CLI.exe --help

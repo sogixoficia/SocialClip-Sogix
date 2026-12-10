@@ -93,7 +93,8 @@ def test_gui_options_match_real_download_one_signature(monkeypatch):
                           cookies_file=None, progress=None, cancel=None,
                           subtitles=False, embed_thumbnail=False, format_id=None,
                           archive=None, cookies_from_browser=None,
-                          history=None, source=""):
+                          history=None, source="", max_video_bytes=0):
+        assert max_video_bytes == 95000000
         return DownloadResult(status="ok", url=url, path="C:/out/clip.mp4",
                               message="ok")
 
