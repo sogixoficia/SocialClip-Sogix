@@ -2,6 +2,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 from utils.proc import no_window_kwargs
 
@@ -13,9 +14,24 @@ def looks_like_url(text: str) -> bool:
     text = (text or "").strip()
     if not text:
         return False
-    if _SCHEME.match(text):
+    if any(c.isspace() for c in text) or "\\" in text:
+        return False
+    try:
+        parsed = urlsplit(text if _SCHEME.match(text) else "https://" + text)
+        host = parsed.hostname or ""
+        if parsed.scheme not in ("http", "https") or parsed.username or parsed.password:
+            return False
+        if parsed.port not in (None, 80, 443):
+            return False
+        if not re.fullmatch(r"[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+", host):
+            return False
+        if re.search(r"https?$", host, re.IGNORECASE):
+            return False
+        if "instagram" in host and not (host == "instagram.com" or host.endswith(".instagram.com")):
+            return False
         return True
-    return bool(_HOSTISH.match(text))
+    except ValueError:
+        return False
 
 
 def collect_video_urls(fields):
