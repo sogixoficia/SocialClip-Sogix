@@ -928,12 +928,12 @@ class SingleTab(QtWidgets.QWidget):
         if not url:
             self.show_hint("Paste a video URL first.")
             return
+        if not looks_like_url(url):
+            self.show_hint("Link inválido. Cole a URL completa do vídeo.")
+            return
         if classify_url(url) == "collection":
             self.show_hint("This is a playlist or channel; opening the Queue.")
             self.collection_requested.emit(url)
-            return
-        if not looks_like_url(url):
-            self.show_hint("That does not look like a URL.")
             return
         self.show_hint("")
         self._url_timer.stop()
@@ -1014,14 +1014,17 @@ class SingleTab(QtWidgets.QWidget):
         if not url:
             self.show_hint("Paste a video URL first.")
             return
+        if not looks_like_url(url):
+            self.show_hint("Link inválido. Cole a URL completa do vídeo.")
+            return
         self._current_url = url
         if classify_url(url) == "collection":
             self.collection_requested.emit(url)
             return
 
         info = self._cached_info
-        if not info:
-            self.show_hint("Click Fetch to load the video info before downloading.")
+        if not info or self._fetch_url != url:
+            self.show_hint("Clique em Fetch para consultar o link atual antes de baixar.")
             return
         self.show_hint("")
 
