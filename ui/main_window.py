@@ -6,6 +6,7 @@ import sys
 from PyQt5 import QtWidgets, QtCore, QtGui
 
 from ui.single_tab import SingleTab
+from ui.stories_tab import StoriesTab
 from ui.batch_tab import QueueTab
 from ui.convert_tab import ConvertTab
 from ui.history_tab import HistoryTab
@@ -151,7 +152,9 @@ class MainWindow(QtWidgets.QWidget):
         self.batch_tab = QueueTab(self.cookies_file)
         self.convert_tab = ConvertTab()
         self.history_tab = HistoryTab()
+        self.stories_tab = StoriesTab()
         self.tabs.addTab(self.single_tab, "Download")
+        self.tabs.addTab(self.stories_tab, "Stories")
         self.tabs.addTab(self.batch_tab, "Queue")
         self.tabs.addTab(self.convert_tab, "Convert")
         self.tabs.addTab(self.history_tab, "History")
@@ -165,8 +168,8 @@ class MainWindow(QtWidgets.QWidget):
         layout.addWidget(self.tabs)
         layout.setSpacing(space("sm"))
 
-        # Ctrl+1/2/3/4 switch tabs, the desktop convention.
-        for index in range(4):
+        # Ctrl+1 through Ctrl+5 switch tabs.
+        for index in range(self.tabs.count()):
             shortcut = QtWidgets.QShortcut(
                 QtGui.QKeySequence("Ctrl+%d" % (index + 1)), self
             )
